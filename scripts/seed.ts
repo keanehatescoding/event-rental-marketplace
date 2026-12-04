@@ -5,6 +5,11 @@
  */
 
 import { db, schema } from "../src/db";
+import {
+  bookingSubtotalKes,
+  bookingTotalKes,
+  lineSubtotalKes,
+} from "../src/lib/pricing";
 
 const SEED_OWNER_EMAIL = "seed.vendor.one@example.com";
 const SEED_PASSWORD_HASH = "seed-account-not-usable-for-login";
@@ -215,9 +220,12 @@ async function main() {
     const days = 3;
     const chairQuantity = 100;
     const tableQuantity = 15;
-    const subtotalKes =
-      chairs.pricePerDayKes * chairQuantity * days +
-      tables.pricePerDayKes * tableQuantity * days;
+    const chairSubtotalKes = lineSubtotalKes(chairs.pricePerDayKes, chairQuantity, days);
+    const tableSubtotalKes = lineSubtotalKes(tables.pricePerDayKes, tableQuantity, days);
+    const subtotalKes = bookingSubtotalKes([
+      { subtotalKes: chairSubtotalKes },
+      { subtotalKes: tableSubtotalKes },
+    ]);
     const deliveryKes = 5000;
     const depositKes = 5000;
 
@@ -232,7 +240,7 @@ async function main() {
         subtotalKes,
         deliveryKes,
         depositKes,
-        totalKes: subtotalKes + deliveryKes + depositKes,
+        totalKes: bookingTotalKes(subtotalKes, deliveryKes, depositKes),
         specialRequests: "Deliver by 08:00 and collect the morning after.",
       })
       .returning({ id: schema.bookings.id });
@@ -244,7 +252,7 @@ async function main() {
         quantity: chairQuantity,
         pricePerDayKes: chairs.pricePerDayKes,
         days,
-        subtotalKes: chairs.pricePerDayKes * chairQuantity * days,
+        subtotalKes: chairSubtotalKes,
       },
       {
         bookingId: booking.id,
@@ -252,7 +260,7 @@ async function main() {
         quantity: tableQuantity,
         pricePerDayKes: tables.pricePerDayKes,
         days,
-        subtotalKes: tables.pricePerDayKes * tableQuantity * days,
+        subtotalKes: tableSubtotalKes,
       },
     ]);
 
