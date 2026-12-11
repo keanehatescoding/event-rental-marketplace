@@ -92,7 +92,11 @@ function parseIsoDateUtc(value: string, name: string): number {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  const ms = Date.UTC(year, month - 1, day);
+  // Date.UTC maps years 0-99 to 1900-1999, so set the full year explicitly
+  // to preserve four-digit years below 0100.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  const ms = date.getTime();
   // Date.UTC rolls impossible dates over (2026-02-30 -> 2026-03-02); reject
   // those instead of silently pricing a different range than requested.
   const parsed = new Date(ms);

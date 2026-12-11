@@ -80,6 +80,10 @@ describe("rentalDays", () => {
     expect(rentalDays("2026-12-31", "2027-01-01")).toBe(2);
   });
 
+  it("preserves four-digit years below 0100", () => {
+    expect(rentalDays("0050-01-01", "0050-01-03")).toBe(3);
+  });
+
   it("rejects a reversed range", () => {
     expect(() => rentalDays("2026-01-03", "2026-01-01")).toThrow(RangeError);
   });
