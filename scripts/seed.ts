@@ -9,6 +9,7 @@ import {
   bookingSubtotalKes,
   bookingTotalKes,
   lineSubtotalKes,
+  rentalDays,
 } from "../src/lib/pricing";
 
 const SEED_OWNER_EMAIL = "seed.vendor.one@example.com";
@@ -217,7 +218,9 @@ async function main() {
 
     const chairs = pickByName(seededItems, "Gold Chiavari Chair");
     const tables = pickByName(seededItems, "Round Banquet Table (1.8m)");
-    const days = 3;
+    // Derived from the booking's date range so the charged days cannot drift
+    // from the stored starts_on/ends_on if the event window changes.
+    const days = rentalDays(isoDate(start), isoDate(endsAt));
     const chairQuantity = 100;
     const tableQuantity = 15;
     const chairSubtotalKes = lineSubtotalKes(chairs.pricePerDayKes, chairQuantity, days);
