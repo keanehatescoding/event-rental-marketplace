@@ -7,9 +7,11 @@
  *
  * Every input must be a non-negative integer: these values land in integer
  * database columns, so a negative or fractional amount reaching here (for
- * example a price read back from `items.price_per_day_kes`, which has no
- * CHECK constraint) would otherwise produce a negative or fractional charge
- * instead of failing loudly.
+ * example a price read back from `items.price_per_day_kes` through a legacy
+ * or direct write) would otherwise produce a negative or fractional charge
+ * instead of failing loudly. The schema's CHECK constraints are a backstop
+ * at rest; this validation fails fast with a named RangeError before a
+ * charge is ever computed.
  */
 
 function assertNonNegativeIntegerKes(value: number, name: string): void {
