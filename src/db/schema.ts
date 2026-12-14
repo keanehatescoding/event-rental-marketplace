@@ -200,9 +200,12 @@ export const bookingItems = pgTable(
   },
   (t) => [
     uniqueIndex("booking_items_booking_item_idx").on(t.bookingId, t.itemId),
+    // The ::numeric cast keeps the first multiplication out of int4: with
+    // days = 0 the subtotal is legitimately 0 even when price × quantity
+    // alone would overflow integer arithmetic.
     check(
       "booking_items_amounts_valid",
-      sql`${t.quantity} >= 0 AND ${t.pricePerDayKes} >= 0 AND ${t.days} >= 0 AND ${t.subtotalKes} = ${t.pricePerDayKes} * ${t.quantity} * ${t.days}`,
+      sql`${t.quantity} >= 0 AND ${t.pricePerDayKes} >= 0 AND ${t.days} >= 0 AND ${t.subtotalKes} = ${t.pricePerDayKes}::numeric * ${t.quantity} * ${t.days}`,
     ),
   ],
 );

@@ -109,7 +109,7 @@
       "checkConstraints": {
         "booking_items_amounts_valid": {
           "name": "booking_items_amounts_valid",
-          "value": "\"booking_items\".\"quantity\" >= 0 AND \"booking_items\".\"price_per_day_kes\" >= 0 AND \"booking_items\".\"days\" >= 0 AND \"booking_items\".\"subtotal_kes\" = \"booking_items\".\"price_per_day_kes\" * \"booking_items\".\"quantity\" * \"booking_items\".\"days\""
+          "value": "\"booking_items\".\"quantity\" >= 0 AND \"booking_items\".\"price_per_day_kes\" >= 0 AND \"booking_items\".\"days\" >= 0 AND \"booking_items\".\"subtotal_kes\" = \"booking_items\".\"price_per_day_kes\"::numeric * \"booking_items\".\"quantity\" * \"booking_items\".\"days\""
         }
       },
       "isRLSEnabled": false
