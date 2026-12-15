@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -88,7 +89,10 @@ export const vendors = pgTable(
     published: boolean("published").notNull().default(false),
     ...timestamps,
   },
-  (t) => [uniqueIndex("vendors_slug_idx").on(t.slug)],
+  (t) => [
+    uniqueIndex("vendors_slug_idx").on(t.slug),
+    check("vendors_delivery_radius_non_negative", sql`${t.deliveryRadiusKm} >= 0`),
+  ],
 );
 
 export const items = pgTable(
@@ -110,7 +114,16 @@ export const items = pgTable(
     published: boolean("published").notNull().default(true),
     ...timestamps,
   },
-  (t) => [index("items_vendor_idx").on(t.vendorId), index("items_kind_idx").on(t.kind, t.published)],
+  (t) => [
+    index("items_vendor_idx").on(t.vendorId),
+    index("items_kind_idx").on(t.kind, t.published),
+    // Backstop for src/lib/pricing.ts validation: direct writes (seed, SQL)
+    // must not be able to store a negative price, deposit or stock count.
+    check(
+      "items_amounts_non_negative",
+      sql`${t.pricePerDayKes} >= 0 AND ${t.depositKes} >= 0 AND ${t.quantity} >= 0`,
+    ),
+  ],
 );
 
 /** A specific event the renter is buying for. One event can have one or many bookings across vendors. */
@@ -129,7 +142,13 @@ export const events = pgTable(
     guestCount: integer("guest_count"),
     ...timestamps,
   },
-  (t) => [index("events_renter_idx").on(t.renterId, t.startsAt)],
+  (t) => [
+    index("events_renter_idx").on(t.renterId, t.startsAt),
+    check(
+      "events_valid_dates_and_guest_count",
+      sql`${t.endsAt} >= ${t.startsAt} AND (${t.guestCount} IS NULL OR ${t.guestCount} >= 0)`,
+    ),
+  ],
 );
 
 export const bookings = pgTable(
@@ -156,6 +175,11 @@ export const bookings = pgTable(
   (t) => [
     index("bookings_vendor_dates_idx").on(t.vendorId, t.startsOn, t.endsOn),
     index("bookings_event_idx").on(t.eventId),
+    check(
+      "bookings_amounts_valid",
+      sql`${t.subtotalKes} >= 0 AND ${t.deliveryKes} >= 0 AND ${t.depositKes} >= 0 AND ${t.totalKes} = ${t.subtotalKes} + ${t.deliveryKes} + ${t.depositKes}`,
+    ),
+    check("bookings_date_range", sql`${t.endsOn} >= ${t.startsOn}`),
   ],
 );
 
@@ -174,7 +198,16 @@ export const bookingItems = pgTable(
     days: integer("days").notNull(),
     subtotalKes: integer("subtotal_kes").notNull(),
   },
-  (t) => [uniqueIndex("booking_items_booking_item_idx").on(t.bookingId, t.itemId)],
+  (t) => [
+    uniqueIndex("booking_items_booking_item_idx").on(t.bookingId, t.itemId),
+    // The ::numeric cast keeps the first multiplication out of int4: with
+    // days = 0 the subtotal is legitimately 0 even when price × quantity
+    // alone would overflow integer arithmetic.
+    check(
+      "booking_items_amounts_valid",
+      sql`${t.quantity} >= 0 AND ${t.pricePerDayKes} >= 0 AND ${t.days} >= 0 AND ${t.subtotalKes} = ${t.pricePerDayKes}::numeric * ${t.quantity} * ${t.days}`,
+    ),
+  ],
 );
 
 /** Pre- and post-event checks: did everything leave? did everything come back? */
@@ -193,7 +226,10 @@ export const inspections = pgTable(
     damageNotes: text("damage_notes").notNull().default(""),
     withholdKes: integer("withhold_kes").notNull().default(0),
   },
-  (t) => [index("inspections_booking_idx").on(t.bookingId)],
+  (t) => [
+    index("inspections_booking_idx").on(t.bookingId),
+    check("inspections_withhold_non_negative", sql`${t.withholdKes} >= 0`),
+  ],
 );
 
 export const payouts = pgTable(
@@ -214,7 +250,13 @@ export const payouts = pgTable(
     paidAt: timestamp("paid_at", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index("payouts_vendor_idx").on(t.vendorId, t.createdAt)],
+  (t) => [
+    index("payouts_vendor_idx").on(t.vendorId, t.createdAt),
+    check(
+      "payouts_amounts_non_negative",
+      sql`${t.amountKes} >= 0 AND ${t.feeKes} >= 0`,
+    ),
+  ],
 );
 
 export const bookingRelations = relations(bookings, ({ one, many }) => ({
