@@ -44,9 +44,11 @@ What is still a stub:
 
 Railway deploys this service from `master`. `.railway/railway.ts` is the source
 of truth for the environment: apply it with `railway config apply`. It builds
-with Railpack, runs `npm run db:migrate` before each deploy, and checks
-`/api/health` (which queries Postgres, not just the app process) before
-routing traffic to the new version.
+with Railpack, runs `npm run db:migrate` before each deploy (which applies
+migrations, then validates the `NOT VALID` CHECK constraints from
+`drizzle/0001*`/`0002*` in separate transactions — see `scripts/migrate.ts`),
+and checks `/api/health` (which queries Postgres, not just the app process)
+before routing traffic to the new version.
 
 Set secrets on Railway itself, never in the repository:
 
