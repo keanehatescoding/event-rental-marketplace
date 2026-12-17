@@ -229,6 +229,7 @@ export const inspections = pgTable(
   (t) => [
     index("inspections_booking_idx").on(t.bookingId),
     check("inspections_withhold_non_negative", sql`${t.withholdKes} >= 0`),
+    check("inspections_kind_valid", sql`${t.kind} IN ('pre_event', 'post_event')`),
   ],
 );
 
