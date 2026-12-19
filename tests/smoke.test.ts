@@ -31,8 +31,11 @@ describe("database schema", () => {
     expect(checkNames(schema.bookingItems)).toContain(
       "booking_items_amounts_valid",
     );
-    expect(checkNames(schema.inspections)).toContain(
-      "inspections_withhold_non_negative",
+    expect(checkNames(schema.inspections)).toEqual(
+      expect.arrayContaining([
+        "inspections_withhold_non_negative",
+        "inspections_kind_valid",
+      ]),
     );
     expect(checkNames(schema.payouts)).toContain(
       "payouts_amounts_non_negative",

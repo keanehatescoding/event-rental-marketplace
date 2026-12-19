@@ -21,6 +21,7 @@ const CHECK_CONSTRAINTS = [
   { table: "bookings", constraint: "bookings_date_range" },
   { table: "booking_items", constraint: "booking_items_amounts_valid" },
   { table: "inspections", constraint: "inspections_withhold_non_negative" },
+  { table: "inspections", constraint: "inspections_kind_valid" },
   { table: "payouts", constraint: "payouts_amounts_non_negative" },
 ] as const;
 
