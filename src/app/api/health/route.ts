@@ -1,24 +1,11 @@
 import type { PoolClient } from "pg";
 import { pool } from "@/db";
+import { withDeadline } from "@/lib/with-deadline";
 
 // The platform's health check (`.railway/railway.ts` -> healthcheck) calls this.
 // It asks Postgres as well, so a bad or unreachable DATABASE_URL fails the
 // deploy rather than going live and then 500ing on every request.
 export const dynamic = "force-dynamic";
-
-const DEADLINE_MS = 5_000;
-
-// statement_timeout bounds server-side execution, but the client can still
-// wait forever for response packets. Bound each await independently.
-function withDeadline<T>(promise: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("health probe timed out")), DEADLINE_MS);
-  });
-  return Promise.race([promise, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
 
 export async function GET() {
   let client: PoolClient | undefined;
