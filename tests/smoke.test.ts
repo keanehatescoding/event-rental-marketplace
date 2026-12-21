@@ -63,4 +63,61 @@ describe("database schema", () => {
       }
     }
   });
+
+  // booking_id and vendor_id are independent columns on payouts; only the
+  // composite FK stops a payout for one vendor's booking being recorded
+  // against (and paid to) a different vendor.
+  it("ties each payout's vendor to its booking's vendor", () => {
+    const fks = getTableConfig(schema.payouts).foreignKeys.map((fk) => {
+      const ref = fk.reference();
+      return {
+        name: fk.getName(),
+        columns: ref.columns.map((column) => column.name),
+        foreignColumns: ref.foreignColumns.map((column) => column.name),
+      };
+    });
+    expect(fks).toContainEqual({
+      name: "payouts_booking_vendor_fk",
+      columns: ["booking_id", "vendor_id"],
+      foreignColumns: ["id", "vendor_id"],
+    });
+    expect(
+      getTableConfig(schema.bookings).uniqueConstraints.map((u) => u.getName()),
+    ).toContain("bookings_id_vendor_unique");
+
+    const migrationSql = readFileSync(
+      join(process.cwd(), "drizzle", "0004_payout_integrity.sql"),
+      "utf8",
+    );
+    // Postgres rejects an FK whose target columns have no unique constraint
+    // yet, so the unique constraint must be created first.
+    const uniqueAt = migrationSql.indexOf('"bookings_id_vendor_unique" UNIQUE');
+    const fkAt = migrationSql.indexOf('"payouts_booking_vendor_fk" FOREIGN KEY');
+    expect(uniqueAt).toBeGreaterThanOrEqual(0);
+    expect(fkAt).toBeGreaterThan(uniqueAt);
+  });
+
+  // A constraint added NOT VALID is never checked against existing rows
+  // unless scripts/migrate.ts later runs VALIDATE CONSTRAINT for it.
+  it("validates every NOT VALID constraint after migrating", () => {
+    const drizzleDir = join(process.cwd(), "drizzle");
+    const notValid = readdirSync(drizzleDir)
+      .filter((file) => file.endsWith(".sql"))
+      .flatMap((file) =>
+        [
+          ...readFileSync(join(drizzleDir, file), "utf8").matchAll(
+            /ADD CONSTRAINT "([^"]+)"[^;]*NOT VALID/g,
+          ),
+        ].map((match) => match[1]),
+      );
+    expect(notValid.length).toBeGreaterThan(0);
+
+    const migrateScript = readFileSync(
+      join(process.cwd(), "scripts", "migrate.ts"),
+      "utf8",
+    );
+    for (const name of new Set(notValid)) {
+      expect(migrateScript).toContain(`constraint: "${name}"`);
+    }
+  });
 });

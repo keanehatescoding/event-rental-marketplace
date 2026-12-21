@@ -3,12 +3,14 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -180,6 +182,9 @@ export const bookings = pgTable(
       sql`${t.subtotalKes} >= 0 AND ${t.deliveryKes} >= 0 AND ${t.depositKes} >= 0 AND ${t.totalKes} = ${t.subtotalKes} + ${t.deliveryKes} + ${t.depositKes}`,
     ),
     check("bookings_date_range", sql`${t.endsOn} >= ${t.startsOn}`),
+    // Target for payouts' composite foreign key: lets the database prove a
+    // payout's vendor is the vendor that fulfilled the booking.
+    unique("bookings_id_vendor_unique").on(t.id, t.vendorId),
   ],
 );
 
@@ -256,6 +261,20 @@ export const payouts = pgTable(
     check(
       "payouts_amounts_non_negative",
       sql`${t.amountKes} >= 0 AND ${t.feeKes} >= 0`,
+    ),
+    // booking_id and vendor_id are separate columns, so without this a payout
+    // for one vendor's booking could be recorded against (and paid to) a
+    // different vendor. Both must name the same booking row.
+    foreignKey({
+      name: "payouts_booking_vendor_fk",
+      columns: [t.bookingId, t.vendorId],
+      foreignColumns: [bookings.id, bookings.vendorId],
+    }).onDelete("restrict"),
+    // A payout marked paid must record when the money moved, so it can be
+    // reconciled against the M-Pesa / bank statement.
+    check(
+      "payouts_paid_has_paid_at",
+      sql`${t.status} <> 'paid' OR ${t.paidAt} IS NOT NULL`,
     ),
   ],
 );
