@@ -9,9 +9,9 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 
 /**
- * CHECK constraints added with NOT VALID by drizzle/0001 (and re-added by
- * 0002). They are enforced on new/updated rows immediately, but existing
- * rows are only scanned by the VALIDATE CONSTRAINT step below.
+ * CHECK and FOREIGN KEY constraints added with NOT VALID by drizzle/0001,
+ * 0002, 0003 and 0004. They are enforced on new/updated rows immediately,
+ * but existing rows are only scanned by the VALIDATE CONSTRAINT step below.
  */
 const CHECK_CONSTRAINTS = [
   { table: "vendors", constraint: "vendors_delivery_radius_non_negative" },
@@ -23,6 +23,8 @@ const CHECK_CONSTRAINTS = [
   { table: "inspections", constraint: "inspections_withhold_non_negative" },
   { table: "inspections", constraint: "inspections_kind_valid" },
   { table: "payouts", constraint: "payouts_amounts_non_negative" },
+  { table: "payouts", constraint: "payouts_paid_has_paid_at" },
+  { table: "payouts", constraint: "payouts_booking_vendor_fk" },
 ] as const;
 
 type ConstraintRow = {
@@ -32,7 +34,7 @@ type ConstraintRow = {
 };
 
 /**
- * Validate the NOT VALID CHECK constraints in separate transactions.
+ * Validate the NOT VALID constraints in separate transactions.
  *
  * Adding a CHECK constraint without NOT VALID scans the whole table while
  * holding an ACCESS EXCLUSIVE lock (no reads or writes) until commit, and
@@ -55,7 +57,7 @@ async function validateCheckConstraints(pool: Pool): Promise<void> {
        JOIN pg_class AS rel ON rel.oid = con.conrelid
        JOIN pg_namespace AS nsp ON nsp.oid = rel.relnamespace
       WHERE nsp.nspname = 'public'
-        AND con.contype = 'c'
+        AND con.contype IN ('c', 'f')
         AND con.conname = ANY($1::text[])`,
     [names],
   );
