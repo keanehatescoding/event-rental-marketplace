@@ -116,8 +116,18 @@ describe("database schema", () => {
       join(process.cwd(), "scripts", "migrate.ts"),
       "utf8",
     );
-    for (const name of new Set(notValid)) {
-      expect(migrateScript).toContain(`constraint: "${name}"`);
-    }
+    // Read only the entries of CHECK_CONSTRAINTS, with comments removed, so a
+    // name mentioned elsewhere in the script doesn't count. The script can't
+    // be imported: it runs the migration on load.
+    const arrayBody = migrateScript.match(
+      /const CHECK_CONSTRAINTS = \[([\s\S]*?)\] as const;/,
+    )?.[1];
+    expect(arrayBody).toBeDefined();
+    const validated = [
+      ...arrayBody!
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")
+        .matchAll(/constraint: "([^"]+)"/g),
+    ].map((match) => match[1]);
+    expect(validated).toEqual(expect.arrayContaining([...new Set(notValid)]));
   });
 });
