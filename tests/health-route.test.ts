@@ -33,17 +33,35 @@ describe("GET /api/health", () => {
 
   it("returns 503 and discards the client when the probe query fails", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    query.mockRejectedValueOnce(new Error("db down"));
+    query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockRejectedValueOnce(new Error("db down"));
 
     const res = await GET();
 
     expect(res.status).toBe(503);
     await expect(res.json()).resolves.toEqual({ ok: false });
+    expect(query).toHaveBeenNthCalledWith(1, "SET statement_timeout = 5000");
+    expect(query).toHaveBeenNthCalledWith(2, "select 1");
     expect(release).toHaveBeenCalledWith(true);
     expect(consoleError).toHaveBeenCalledWith(
       "Health check failed: the database didn't answer",
       expect.any(Error),
     );
+    consoleError.mockRestore();
+  });
+
+  it("returns 503 and discards the client when setting the statement timeout fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    query.mockRejectedValueOnce(new Error("timeout setup failed"));
+
+    const res = await GET();
+
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({ ok: false });
+    expect(query).toHaveBeenNthCalledWith(1, "SET statement_timeout = 5000");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith(true);
     consoleError.mockRestore();
   });
 
